@@ -13,10 +13,12 @@ import com.example.scheduler.dto.ScheduleUpdateRequestDto;
 import com.example.scheduler.dto.ScheduleWithCommentsResponseDto;
 import com.example.scheduler.entity.Comment;
 import com.example.scheduler.entity.Schedule;
-import com.example.scheduler.exception.InvalidPasswordException;
+import com.example.scheduler.entity.User;
 import com.example.scheduler.exception.ScheduleNotFoundException;
+import com.example.scheduler.exception.UserNotFoundException;
 import com.example.scheduler.repository.CommentRepository;
 import com.example.scheduler.repository.ScheduleRepository;
+import com.example.scheduler.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -25,22 +27,24 @@ import lombok.RequiredArgsConstructor;
 public class ScheduleService {
     private final ScheduleRepository scheduleRepository;
     private final CommentRepository commentRepository;
+    private final UserRepository userRepository;
 
     @Transactional 
     public ScheduleResponseDto createSchedule(ScheduleCreateRequestDto requestDto) {
         validateTitle(requestDto.title());
         validateContent(requestDto.content());
-        validateAuthor(requestDto.author());
-        validatePasswordInput(requestDto.password());
 
-        Schedule schedule = new Schedule (requestDto.title(), requestDto.content(), requestDto.author(), requestDto.password());
+        User user = userRepository.findById(requestDto.userId())
+                .orElseThrow(() -> new UserNotFoundException("해당 유저가 존재하지 않습니다. ID: " + requestDto.userId()));
+
+        Schedule schedule = new Schedule (user, requestDto.title(), requestDto.content());
         
         return new ScheduleResponseDto(scheduleRepository.save(schedule));
     }
 
     @Transactional(readOnly = true)
-    public List<ScheduleResponseDto> getSchedules(String author) {
-        List<Schedule> schedules = (author != null && !author.isBlank()) ? scheduleRepository.findByAuthorOrderByUpdatedAtDesc(author) : scheduleRepository.findAllByOrderByUpdatedAtDesc();
+    public List<ScheduleResponseDto> getSchedules() {
+        List<Schedule> schedules = scheduleRepository.findAllByOrderByUpdatedAtDesc();
 
         return toDtoList(schedules);
     }
@@ -57,7 +61,6 @@ public class ScheduleService {
 
     @Transactional
     public ScheduleResponseDto updateSchedule(Integer id, ScheduleUpdateRequestDto requestDto) {
-        validatePasswordInput(requestDto.password());
 
         if (requestDto.title() == null && requestDto.author() == null) {
             throw new IllegalArgumentException("수정할 제목 또는 작성자명을 하나 이상 입력해주세요.");
@@ -65,24 +68,18 @@ public class ScheduleService {
         if (requestDto.title() != null) {
             validateTitle(requestDto.title());
         }
-        if (requestDto.author() != null) {
-            validateAuthor(requestDto.author());
-        }
 
         Schedule schedule = findScheduleById(id);
-        validatePassword(schedule, requestDto.password());
 
-        schedule.update(requestDto.title(), requestDto.author());
+        schedule.update(requestDto.title());
         scheduleRepository.flush();
         return new ScheduleResponseDto(schedule);
     }
 
     @Transactional
     public void deleteSchedule(Integer id, ScheduleDeleteRequestDto requestDto) {
-        validatePasswordInput(requestDto.password());
 
         Schedule schedule = findScheduleById(id);
-        validatePassword(schedule, requestDto.password());
 
         scheduleRepository.delete(schedule);
         return;
@@ -97,12 +94,6 @@ public class ScheduleService {
     private Schedule findScheduleById(Integer id) {
         return scheduleRepository.findById(id)
                 .orElseThrow(() -> new ScheduleNotFoundException("해당 일정이 존재하지 않습니다. ID: " + id));
-    }
-
-    private void validatePassword(Schedule schedule, String inputPassword) {
-        if (!schedule.getPassword().equals(inputPassword)) {
-            throw new InvalidPasswordException("비밀번호가 일치하지 않습니다.");
-        }
     }
 
     private void validateTitle(String title) {
@@ -120,18 +111,6 @@ public class ScheduleService {
         }
         if (content.length() > 200) {
             throw new IllegalArgumentException("내용은 200자 이내여야 합니다.");
-        }
-    }
-
-    private void validateAuthor(String author) {
-        if (author == null || author.isBlank()) {
-            throw new IllegalArgumentException("작성자명은 필수입니다.");
-        }
-    }
-
-    private void validatePasswordInput(String password) {
-        if (password == null || password.isBlank()) {
-            throw new IllegalArgumentException("비밀번호는 필수입니다.");
         }
     }
 }

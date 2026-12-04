@@ -36,8 +36,8 @@ public class ScheduleController {
     }
 
     @GetMapping
-    public ResponseEntity<List<ScheduleResponseDto>> getSchedules(@RequestParam(required = false) String author) {
-        List<ScheduleResponseDto> responseDtos = scheduleService.getSchedules(author);
+    public ResponseEntity<List<ScheduleResponseDto>> getSchedules() {
+        List<ScheduleResponseDto> responseDtos = scheduleService.getSchedules();
         return ResponseEntity.ok(responseDtos);
     }
 

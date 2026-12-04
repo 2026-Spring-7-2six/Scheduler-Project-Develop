@@ -27,7 +27,7 @@ public record ScheduleResponseDto (
             schedule.getId(),
             schedule.getTitle(),
             schedule.getContent(),
-            schedule.getAuthor(),
+            schedule.getUser().getName(),
             schedule.getCreatedAt(),
             schedule.getUpdatedAt()
         );
